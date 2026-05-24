@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+
+# Local research / proprietary — never commit
+O4_PATCH_NOTES.md
+O4_Architecture.pdf
+drone_dji_rid_decode_original
+drone_dji_rid_decode_patched
+dummy_api.py
+dji_dump.py
+tcp_listener.py
+ANTSDR_SETUP.md
+
+# Local license / kit-specific config
+# (dragonscope.cfg template ships in repo with placeholders; do not commit a real license)

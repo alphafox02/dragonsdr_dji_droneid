@@ -1,0 +1,16 @@
+[Unit]
+Description=DragonSDR DJI Receiver Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=dragon
+WorkingDirectory=/home/dragon/WarDragon/dragonsdr_dji_droneid
+ExecStart=/usr/bin/python3 /home/dragon/WarDragon/dragonsdr_dji_droneid/dji_receiver.py
+Restart=always
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target
