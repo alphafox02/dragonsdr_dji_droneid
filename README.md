@@ -1,6 +1,6 @@
 # DragonSDR DJI DroneID Receiver
 
-Detects DJI drones using the **DragonSDR** SDR (shipped with the WarDragon kit) and publishes DroneID data over ZMQ for integration with [DroneID](https://github.com/alphafox02/DroneID), [DragonSync](https://github.com/alphafox02/DragonSync), Kismet, and TAK/CoT systems.
+Detects DJI drones using the **DragonSDR** SDR (shipped with the WarDragon kit) and publishes DroneID data over ZMQ for integration with [droneid-go](https://github.com/alphafox02/droneid-go), [DragonSync](https://github.com/alphafox02/DragonSync), and TAK/CoT systems.
 
 Supports both legacy and new firmware modes, including **O4 encrypted drone detection** (DJI Mini 5, etc.) when paired with [DragonScope](#dragonscope-o4-position-data).
 
@@ -99,23 +99,15 @@ TCP and UDP can share port `52002` — the kernel keeps protocols separate.
 ### Pipeline
 
 ```
-DragonSDR → dji_receiver.py (:4221 ZMQ) → zmq_decoder.py (:4224 ZMQ) → DragonSync → CoT/TAK/MQTT
+DragonSDR → dji_receiver.py (:4221 ZMQ) → droneid-go (:4224 ZMQ) → DragonSync → CoT/TAK/MQTT
 ```
 
 1. **dji_receiver.py** — Receives raw data from the DragonSDR, publishes JSON on ZMQ port 4221
-2. **[zmq_decoder.py](https://github.com/alphafox02/DroneID)** — Listens on port 4221, provides decoded results on port 4224:
+2. **[droneid-go](https://github.com/alphafox02/droneid-go)** — Subscribes on port 4221, publishes decoded results on port 4224:
    ```bash
-   python3 zmq_decoder.py --dji 127.0.0.1:4221
+   ./droneid -dji 127.0.0.1:4221 -z -v
    ```
 3. **[DragonSync](https://github.com/alphafox02/DragonSync)** — Converts to CoT for TAK servers, MQTT, etc.
-
-### Kismet Integration
-
-```bash
-kismet_cap_antsdr_droneid --source antsdr-droneid:host=<SDR_IP>,port=41030 --connect localhost:3501 --tcp
-```
-
-Requires nightly Kismet builds. **Only works with legacy firmware** — the Kismet capture source expects the legacy binary frame protocol on port 41030. The new firmware uses a different text CSV protocol over a reversed TCP connection, which the Kismet capture source does not currently support.
 
 ## O4 Encrypted Drones
 
@@ -214,7 +206,7 @@ First-boot init only runs once per device (marked by `/mnt/jffs2/.dragonscope_in
    ```
 5. **Power off**, flip back to **SD mode**, and power on.
 
-When changing the DragonSDR IP, also update your host interface static IP, the `--dragonsdr-ip` flag or `DRAGONSDR_IP` env var, and any Kismet references.
+When changing the DragonSDR IP, also update your host interface static IP, and the `--dragonsdr-ip` flag or `DRAGONSDR_IP` env var.
 
 ## Requirements
 
