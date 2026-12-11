@@ -15,6 +15,7 @@ Configuration via dragonscope.cfg (JSON):
 import os
 import hashlib
 import json
+import sys
 import time
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from socketserver import ThreadingMixIn
@@ -94,10 +95,12 @@ config = {}
 api_key = None
 remote_url = None
 device_id = None
+key_rejected = False
 
 
 def call_remote(hex_payload):
     """Forward to remote endpoint, return raw response."""
+    global key_rejected
     url = f"{remote_url}/api/o4online/decrypt?hex={hex_payload}"
     req = Request(url)
     req.add_header("User-Agent", "DragonScope/1.0")
@@ -107,11 +110,14 @@ def call_remote(hex_payload):
         req.add_header("x-device-id", device_id)
     try:
         resp = urlopen(req, timeout=15)
+        key_rejected = False
         return resp.read()
     except Exception as e:
         detail = ""
         if hasattr(e, 'code'):
             detail = f" (HTTP {e.code})"
+            if e.code in (401, 403):
+                key_rejected = True
         if hasattr(e, 'read'):
             try:
                 detail += f" {e.read().decode()}"
@@ -131,7 +137,7 @@ class ProxyHandler(BaseHTTPRequestHandler):
         elif parsed.path == '/health':
             self._respond(json.dumps({
                 "status": "ok",
-                "licensed": api_key is not None,
+                "licensed": api_key is not None and not key_rejected,
             }).encode(), "application/json")
         else:
             self._respond(b'{"error": "not found"}', "application/json", 404)
@@ -188,7 +194,7 @@ CONFIG_CHECK_INTERVAL = 30  # seconds between config reloads
 
 def reload_config():
     """Reload config from disk. Picks up new license keys without restart."""
-    global config, api_key, remote_url
+    global config, api_key, remote_url, key_rejected
     config = load_config()
     remote = config.get("remote", "").rstrip('/')
     key = config.get("license_key")
@@ -199,8 +205,10 @@ def reload_config():
         remote_url = None
 
     if key and key != "CHANGE_ME":
-        if key != api_key and api_key is not None:
-            print(f"  License key updated")
+        if key != api_key:
+            key_rejected = False
+            if api_key is not None:
+                print(f"  License key updated")
         api_key = key
     else:
         api_key = None
@@ -218,6 +226,9 @@ def config_watcher():
 
 def main():
     global config, api_key, remote_url, device_id
+
+    # otherwise output reaches journalctl in late, bulky chunks
+    sys.stdout.reconfigure(line_buffering=True)
 
     config = load_config()
     device_id = get_device_id()
