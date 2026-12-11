@@ -143,7 +143,7 @@ class ProxyHandler(BaseHTTPRequestHandler):
             self._respond(b'{"sn": ""}', "application/json")
             return
 
-        if not api_key:
+        if not api_key or not remote_url:
             self._respond(b'{"sn": ""}', "application/json")
             return
 
