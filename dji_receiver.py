@@ -26,6 +26,7 @@ Default Behavior:
     - Publishes the processed DJI DroneID data on tcp://0.0.0.0:4221 by default.
 """
 
+import hashlib
 import socket
 import struct
 import json
@@ -61,6 +62,8 @@ PROXY_URL = None  # Set by --proxy flag
 _proxy_cache = {}  # drone_hash -> {"data": {...}, "time": timestamp}
 _proxy_cache_ttl = 5  # seconds — don't hammer proxy for same drone
 MAX_DISTANCE_FROM_SENSOR_KM = 50.0  # km; if drone is further than this from sensor, likely garbage
+ALERT_OFFSET_M = float(os.getenv("DRAGONSDR_ALERT_OFFSET_M", "15"))  # alerts sit this close to the kit, not on it
+ALERT_OFFSET_MIN_M = 5.0  # but at least this far, so the alert doesn't hide under the kit's own marker
 
 # Cached sensor GPS from the monitor: (lat, lon, alt) or None
 _last_sensor_gps: Optional[Tuple[float, float, float]] = None
@@ -363,6 +366,21 @@ def haversine_distance_km(lat1: float, lon1: float, lat2: float, lon2: float) ->
     return R * c
 
 
+def offset_latlon(lat: float, lon: float, radius_m: float, seed: str,
+                  min_m: float = 0.0) -> Tuple[float, float]:
+    """Move a point min_m to radius_m away, in a direction and distance fixed by seed (as DragonSync does for signals)."""
+    if radius_m <= 0:
+        return lat, lon
+    min_m = min(max(min_m, 0.0), radius_m)
+    digest = hashlib.sha1(seed.encode("utf-8")).digest()
+    angle = (digest[0] / 255.0) * (2.0 * math.pi)
+    distance = min_m + (digest[1] / 255.0) * (radius_m - min_m)
+    d_north = math.cos(angle) * distance
+    d_east = math.sin(angle) * distance
+    meters_per_deg_lon = 111320.0 * max(math.cos(math.radians(lat)), 1e-6)
+    return lat + d_north / 111320.0, lon + d_east / meters_per_deg_lon
+
+
 def setup_monitor_sub(endpoint: str) -> Optional[zmq.Socket]:
     """Create a SUB socket to the WarDragon system monitor (publishes JSON with gps_data)."""
     try:
@@ -451,7 +469,7 @@ def format_as_zmq_json(parsed_data: dict,
                     logging.debug(f"Known drone {basic_id_value} position ({d_lat}, {d_lon}) is {distance_km:.1f}km from sensor - reporting as-is")
 
         if use_sensor_fallback and sensor_valid:
-            d_lat, d_lon = ml, mo
+            d_lat, d_lon = offset_latlon(ml, mo, ALERT_OFFSET_M, basic_id_value, ALERT_OFFSET_MIN_M)
             used_sensor = True
         elif use_sensor_fallback and not sensor_valid:
             logging.warning(f"Sensor GPS invalid ({ml}, {mo}) - cannot use as fallback. Check WarDragon GPS on port 4225.")
