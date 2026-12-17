@@ -125,6 +125,7 @@ O4 drones (Mini 5, etc.) broadcast encrypted DroneID. The receiver alone can det
 - **Hash ID** — unique per session (e.g., `drone-alert-9dc89f97`)
 - **Frequency** — detection frequency with hopping pattern
 - **RSSI** — signal strength for proximity estimation
+- **Map position** — placed 5–15 m from the kit for awareness (needs the kit's GPS fix), not the drone's location
 
 Position data is not available from the receiver alone for O4 drones — you need [DragonScope](#dragonscope-o4-position-data) for that.
 
