@@ -310,6 +310,13 @@ def parse_new_fw_line(line: str) -> dict:
         base_name = f4_name if f4_name else "DJI Drone"
         device_type = f"{base_name} (O{protocol})" if protocol else base_name
 
+    # Decrypted O4 heights below the takeoff point arrive unsigned (16-bit,
+    # 0.1 m units): -0.1 m shows as 6553.5, -11.8 m as 6541.8. O2/O3 heights
+    # come through signed. Nothing these drones do reaches 3276.8 m, so undo
+    # the wrap.
+    if protocol == "4" and height_agl > 3276.7:
+        height_agl = round(height_agl - 6553.6, 1)
+
     # Apply same validation as legacy parser
     if not (-90.0 <= drone_lat <= 90.0) or not (-180.0 <= drone_lon <= 180.0):
         logging.debug(f"Drone lat/lon out of range ({drone_lat}, {drone_lon}).")
